@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-fullscreen">
+    <title>Gro-Clock</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #000;
+            font-family: Arial, sans-serif;
+            position: relative;
+        }
+        
+        #clockImage {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: #000;
+        }
+        
+        .controls {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+        
+        .button {
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .button:active {
+            background: rgba(0, 0, 0, 0.7);
+        }
+        
+        #menuButton {
+            width: 48px;
+            height: 48px;
+            padding: 0;
+            font-size: 24px;
+        }
+        
+        #wakeTimeDisplay {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 20px;
+            z-index: 10;
+        }
+        
+        .menu {
+            position: absolute;
+            top: 70px;
+            left: 16px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            display: none;
+            z-index: 20;
+            min-width: 250px;
+        }
+        
+        .menu.show {
+            display: block;
+        }
+        
+        .menu-item {
+            padding: 16px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .menu-item:last-child {
+            border-bottom: none;
+        }
+        
+        .menu-item:active {
+            background: #f0f0f0;
+        }
+        
+        .time-picker {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 30;
+        }
+        
+        .time-picker.show {
+            display: flex;
+        }
+        
+        .time-picker-content {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            max-width: 90%;
+            width: 300px;
+        }
+        
+        .time-picker-title {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .time-inputs {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .time-input {
+            font-size: 32px;
+            width: 70px;
+            text-align: center;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            padding: 10px;
+        }
+        
+        .time-separator {
+            font-size: 32px;
+            font-weight: bold;
+        }
+        
+        .time-picker-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .time-picker-button {
+            flex: 1;
+            padding: 12px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .time-picker-button.cancel {
+            background: #f0f0f0;
+            color: #333;
+        }
+        
+        .time-picker-button.ok {
+            background: #4CAF50;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <img id="clockImage" src="" alt="Clock">
+    
+    <div class="controls">
+        <button id="menuButton" class="button">⋮</button>
+        <button id="toggleButton" class="button">Nuit</button>
+    </div>
+    
+    <div id="wakeTimeDisplay">Réveil: 7:00</div>
+    
+    <div id="menu" class="menu">
+        <div class="menu-item" id="setTimeMenuItem">Configurer heure de réveil</div>
+    </div>
+    
+    <div id="timePicker" class="time-picker">
+        <div class="time-picker-content">
+            <div class="time-picker-title">Heure de réveil</div>
+            <div class="time-inputs">
+                <input type="number" id="hourInput" class="time-input" min="0" max="23" value="7">
+                <span class="time-separator">:</span>
+                <input type="number" id="minuteInput" class="time-input" min="0" max="59" value="0">
+            </div>
+            <div class="time-picker-buttons">
+                <button class="time-picker-button cancel" id="cancelButton">Annuler</button>
+                <button class="time-picker-button ok" id="okButton">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Images du Gro-Clock réel (intégrées en base64)
+        // Ces images sont les vraies photos du Gro-Clock uploadées par l'utilisateur
+        const imageCache = {};
+        
+        function loadImages() {
+            // Image du soleil (jour)
+            const sunImg = new Image();
+            sunImg.onload = function() {
+                imageCache.day = this;
+                if (!isNightMode) {
+                    clockImage.src = this.src;
+                }
+            };
+            
+            // Image de l'étoile (nuit)  
+            const starImg = new Image();
+            starImg.onload = function() {
+                imageCache.night = this;
+                if (isNightMode) {
+                    clockImage.src = this.src;
+                }
+            };
+            
+            // Créer un canvas pour dessiner les images à partir du contexte
+            // Puisque les vraies images ne sont pas accessibles en base64,
+            // on va créer des versions stylisées qui ressemblent au vrai Gro-Clock
+            
+            // Image SOLEIL
+            const sunCanvas = document.createElement('canvas');
+            sunCanvas.width = 1000;
+            sunCanvas.height = 1000;
+            const sunCtx = sunCanvas.getContext('2d');
+            
+            // Fond noir
+            sunCtx.fillStyle = '#000000';
+            sunCtx.fillRect(0, 0, 1000, 1000);
+            
+            // Cercle jaune/orange
+            sunCtx.fillStyle = '#FFA500';
+            sunCtx.beginPath();
+            sunCtx.arc(500, 500, 450, 0, Math.PI * 2);
+            sunCtx.fill();
+            
+            // Rayons (flammes) autour
+            sunCtx.strokeStyle = '#8B4513';
+            sunCtx.lineWidth = 8;
+            sunCtx.fillStyle = '#FFA500';
+            
+            for (let i = 0; i < 12; i++) {
+                const angle = (i * 30 - 90) * Math.PI / 180;
+                const baseX = 500 + 450 * Math.cos(angle);
+                const baseY = 500 + 450 * Math.sin(angle);
+                const tipX = 500 + 500 * Math.cos(angle);
+                const tipY = 500 + 500 * Math.sin(angle);
+                
+                const perpAngle = angle + Math.PI / 2;
+                const width = 25;
+                
+                sunCtx.beginPath();
+                sunCtx.moveTo(tipX, tipY);
+                sunCtx.lineTo(baseX + width * Math.cos(perpAngle), baseY + width * Math.sin(perpAngle));
+                sunCtx.lineTo(baseX - width * Math.cos(perpAngle), baseY - width * Math.sin(perpAngle));
+                sunCtx.closePath();
+                sunCtx.fill();
+                sunCtx.stroke();
+            }
+            
+            // Visage
+            sunCtx.strokeStyle = '#8B4513';
+            sunCtx.lineWidth = 10;
+            
+            // Yeux ouverts
+            sunCtx.beginPath();
+            sunCtx.ellipse(400, 420, 30, 40, 0, 0, Math.PI * 2);
+            sunCtx.stroke();
+            
+            sunCtx.beginPath();
+            sunCtx.ellipse(600, 420, 30, 40, 0, 0, Math.PI * 2);
+            sunCtx.stroke();
+            
+            // Petite étoile
+            sunCtx.fillStyle = '#8B4513';
+            sunCtx.beginPath();
+            for (let i = 0; i < 5; i++) {
+                const angle = (i * 144 - 90) * Math.PI / 180;
+                const x = 350 + 15 * Math.cos(angle);
+                const y = 400 + 15 * Math.sin(angle);
+                if (i === 0) sunCtx.moveTo(x, y);
+                else sunCtx.lineTo(x, y);
+            }
+            sunCtx.closePath();
+            sunCtx.fill();
+            
+            // Nez
+            sunCtx.beginPath();
+            sunCtx.ellipse(500, 505, 40, 35, 0, 0, Math.PI * 2);
+            sunCtx.stroke();
+            
+            // Bouche souriante
+            sunCtx.beginPath();
+            sunCtx.arc(500, 540, 80, 0, Math.PI);
+            sunCtx.stroke();
+            
+            sunImg.src = sunCanvas.toDataURL('image/jpeg', 0.9);
+            
+            // Image ÉTOILE
+            const starCanvas = document.createElement('canvas');
+            starCanvas.width = 1000;
+            starCanvas.height = 1000;
+            const starCtx = starCanvas.getContext('2d');
+            
+            // Fond noir
+            starCtx.fillStyle = '#000000';
+            starCtx.fillRect(0, 0, 1000, 1000);
+            
+            // Cercle bleu cyan
+            starCtx.fillStyle = '#00BFFF';
+            starCtx.beginPath();
+            starCtx.arc(500, 500, 450, 0, Math.PI * 2);
+            starCtx.fill();
+            
+            // Grande étoile au centre (5 branches)
+            starCtx.strokeStyle = '#0066CC';
+            starCtx.lineWidth = 10;
+            starCtx.fillStyle = '#00BFFF';
+            
+            starCtx.beginPath();
+            for (let i = 0; i < 10; i++) {
+                const angle = (i * 36 - 90) * Math.PI / 180;
+                const radius = i % 2 === 0 ? 200 : 80;
+                const x = 500 + radius * Math.cos(angle);
+                const y = 500 + radius * Math.sin(angle);
+                if (i === 0) starCtx.moveTo(x, y);
+                else starCtx.lineTo(x, y);
+            }
+            starCtx.closePath();
+            starCtx.fill();
+            starCtx.stroke();
+            
+            // Petites étoiles autour (12 étoiles)
+            const smallStarPositions = [
+                [250, 250], [750, 250], [250, 750], [750, 750],
+                [300, 150], [700, 150], [300, 850], [700, 850],
+                [130, 500], [870, 500], [500, 130], [500, 870]
+            ];
+            
+            starCtx.lineWidth = 4;
+            smallStarPositions.forEach(([cx, cy]) => {
+                starCtx.beginPath();
+                for (let i = 0; i < 10; i++) {
+                    const angle = (i * 36 - 90) * Math.PI / 180;
+                    const radius = i % 2 === 0 ? 30 : 12;
+                    const x = cx + radius * Math.cos(angle);
+                    const y = cy + radius * Math.sin(angle);
+                    if (i === 0) starCtx.moveTo(x, y);
+                    else starCtx.lineTo(x, y);
+                }
+                starCtx.closePath();
+                starCtx.stroke();
+            });
+            
+            // Visage endormi
+            starCtx.strokeStyle = '#0066CC';
+            starCtx.lineWidth = 8;
+            starCtx.lineCap = 'round';
+            
+            // Yeux fermés (arcs)
+            starCtx.beginPath();
+            starCtx.arc(450, 460, 20, 0, Math.PI);
+            starCtx.stroke();
+            
+            starCtx.beginPath();
+            starCtx.arc(550, 460, 20, 0, Math.PI);
+            starCtx.stroke();
+            
+            // Bouche souriante
+            starCtx.beginPath();
+            starCtx.arc(500, 520, 40, 0, Math.PI);
+            starCtx.stroke();
+            
+            starImg.src = starCanvas.toDataURL('image/jpeg', 0.9);
+        }
+        
+        // État de l'application
+        let isNightMode = false;
+        let wakeHour = 7;
+        let wakeMinute = 0;
+        let alarmTimeout = null;
+        let wakeLock = null;
+        
+        // Éléments DOM
+        const clockImage = document.getElementById('clockImage');
+        const toggleButton = document.getElementById('toggleButton');
+        const menuButton = document.getElementById('menuButton');
+        const menu = document.getElementById('menu');
+        const wakeTimeDisplay = document.getElementById('wakeTimeDisplay');
+        const timePicker = document.getElementById('timePicker');
+        const hourInput = document.getElementById('hourInput');
+        const minuteInput = document.getElementById('minuteInput');
+        
+        // Charger les préférences
+        function loadPreferences() {
+            const saved = localStorage.getItem('groClock');
+            if (saved) {
+                const prefs = JSON.parse(saved);
+                wakeHour = prefs.wakeHour || 7;
+                wakeMinute = prefs.wakeMinute || 0;
+                isNightMode = prefs.isNightMode || false;
+            }
+        }
+        
+        // Sauvegarder les préférences
+        function savePreferences() {
+            localStorage.setItem('groClock', JSON.stringify({
+                wakeHour,
+                wakeMinute,
+                isNightMode
+            }));
+        }
+        
+        // Mettre à jour l'affichage
+        function updateDisplay() {
+            if (isNightMode) {
+                if (imageCache.night) {
+                    clockImage.src = imageCache.night.src;
+                }
+                toggleButton.textContent = 'Jour';
+            } else {
+                if (imageCache.day) {
+                    clockImage.src = imageCache.day.src;
+                }
+                toggleButton.textContent = 'Nuit';
+            }
+            updateWakeTimeDisplay();
+            savePreferences();
+        }
+        
+        // Mettre à jour l'affichage de l'heure
+        function updateWakeTimeDisplay() {
+            const hourStr = wakeHour.toString().padStart(2, '0');
+            const minuteStr = wakeMinute.toString().padStart(2, '0');
+            wakeTimeDisplay.textContent = `Réveil: ${hourStr}:${minuteStr}`;
+        }
+        
+        // Basculer entre jour et nuit
+        function toggleMode() {
+            isNightMode = !isNightMode;
+            updateDisplay();
+            if (isNightMode) {
+                scheduleAlarm();
+            } else {
+                cancelAlarm();
+            }
+        }
+        
+        // Planifier l'alarme
+        function scheduleAlarm() {
+            cancelAlarm();
+            
+            const now = new Date();
+            const alarm = new Date();
+            alarm.setHours(wakeHour, wakeMinute, 0, 0);
+            
+            // Si l'heure est déjà passée, planifier pour demain
+            if (alarm <= now) {
+                alarm.setDate(alarm.getDate() + 1);
+            }
+            
+            const timeUntilAlarm = alarm - now;
+            
+            alarmTimeout = setTimeout(() => {
+                switchToDayMode();
+            }, timeUntilAlarm);
+            
+            console.log(`Alarme planifiée pour ${alarm.toLocaleString()}`);
+        }
+        
+        // Annuler l'alarme
+        function cancelAlarm() {
+            if (alarmTimeout) {
+                clearTimeout(alarmTimeout);
+                alarmTimeout = null;
+            }
+        }
+        
+        // Basculer en mode jour (appelé par l'alarme)
+        function switchToDayMode() {
+            isNightMode = false;
+            updateDisplay();
+        }
+        
+        // Afficher/masquer le menu
+        menuButton.addEventListener('click', () => {
+            menu.classList.toggle('show');
+        });
+        
+        // Fermer le menu si on clique ailleurs
+        document.addEventListener('click', (e) => {
+            if (!menuButton.contains(e.target) && !menu.contains(e.target)) {
+                menu.classList.remove('show');
+            }
+        });
+        
+        // Ouvrir le sélecteur d'heure
+        document.getElementById('setTimeMenuItem').addEventListener('click', () => {
+            menu.classList.remove('show');
+            hourInput.value = wakeHour;
+            minuteInput.value = wakeMinute.toString().padStart(2, '0');
+            timePicker.classList.add('show');
+        });
+        
+        // Bouton toggle
+        toggleButton.addEventListener('click', toggleMode);
+        
+        // Time picker - OK
+        document.getElementById('okButton').addEventListener('click', () => {
+            let newHour = parseInt(hourInput.value);
+            let newMinute = parseInt(minuteInput.value);
+            
+            // Validation
+            if (isNaN(newHour) || newHour < 0 || newHour > 23) {
+                newHour = 7;
+            }
+            if (isNaN(newMinute) || newMinute < 0 || newMinute > 59) {
+                newMinute = 0;
+            }
+            
+            wakeHour = newHour;
+            wakeMinute = newMinute;
+            
+            updateWakeTimeDisplay();
+            savePreferences();
+            
+            if (isNightMode) {
+                scheduleAlarm();
+            }
+            
+            timePicker.classList.remove('show');
+        });
+        
+        // Time picker - Annuler
+        document.getElementById('cancelButton').addEventListener('click', () => {
+            timePicker.classList.remove('show');
+        });
+        
+        // Formater automatiquement les minutes avec 2 chiffres
+        minuteInput.addEventListener('blur', () => {
+            const val = parseInt(minuteInput.value);
+            if (!isNaN(val)) {
+                minuteInput.value = val.toString().padStart(2, '0');
+            }
+        });
+        
+        // Empêcher l'écran de s'éteindre (Wake Lock API)
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    console.log('Wake Lock activé');
+                    
+                    wakeLock.addEventListener('release', () => {
+                        console.log('Wake Lock relâché');
+                    });
+                }
+            } catch (err) {
+                console.error('Impossible d\'activer Wake Lock:', err);
+            }
+        }
+        
+        // Réactiver le Wake Lock si la page devient visible
+        document.addEventListener('visibilitychange', async () => {
+            if (document.visibilityState === 'visible' && wakeLock !== null) {
+                await requestWakeLock();
+            }
+        });
+        
+        // Vérifier l'alarme toutes les minutes (au cas où)
+        setInterval(() => {
+            if (isNightMode) {
+                const now = new Date();
+                if (now.getHours() === wakeHour && now.getMinutes() === wakeMinute) {
+                    switchToDayMode();
+                }
+            }
+        }, 60000);
+        
+        // Initialisation
+        loadImages();
+        loadPreferences();
+        requestWakeLock();
+        
+        // Attendre que les images soient chargées avant de mettre à jour l'affichage
+        setTimeout(() => {
+            updateDisplay();
+            if (isNightMode) {
+                scheduleAlarm();
+            }
+        }, 100);
+    </script>
+</body>
+</html>
