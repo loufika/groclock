@@ -79,6 +79,20 @@
             z-index: 10;
         }
         
+        #currentTimeDisplay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: transparent;
+            color: rgba(0, 0, 0, 0.6);
+            font-size: 80px;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            z-index: 5;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
         .menu {
             position: absolute;
             top: 70px;
@@ -191,6 +205,8 @@
 </head>
 <body>
     <img id="clockImage" src="" alt="Clock">
+    
+    <div id="currentTimeDisplay">00:00</div>
     
     <div class="controls">
         <button id="menuButton" class="button">⋮</button>
@@ -334,16 +350,16 @@
             starCtx.fillStyle = '#000000';
             starCtx.fillRect(0, 0, 1000, 1000);
             
-            // Cercle bleu cyan
-            starCtx.fillStyle = '#00BFFF';
+            // Cercle rouge foncé
+            starCtx.fillStyle = '#CC0000';
             starCtx.beginPath();
             starCtx.arc(500, 500, 450, 0, Math.PI * 2);
             starCtx.fill();
             
             // Grande étoile au centre (5 branches)
-            starCtx.strokeStyle = '#0066CC';
+            starCtx.strokeStyle = '#8B0000';
             starCtx.lineWidth = 10;
-            starCtx.fillStyle = '#00BFFF';
+            starCtx.fillStyle = '#CC0000';
             
             starCtx.beginPath();
             for (let i = 0; i < 10; i++) {
@@ -381,7 +397,7 @@
             });
             
             // Visage endormi
-            starCtx.strokeStyle = '#0066CC';
+            starCtx.strokeStyle = '#8B0000';
             starCtx.lineWidth = 8;
             starCtx.lineCap = 'round';
             
@@ -418,6 +434,19 @@
         const timePicker = document.getElementById('timePicker');
         const hourInput = document.getElementById('hourInput');
         const minuteInput = document.getElementById('minuteInput');
+        const currentTimeDisplay = document.getElementById('currentTimeDisplay');
+        
+        // Mettre à jour l'heure courante
+        function updateCurrentTime() {
+            const now = new Date();
+            const hours = now.getHours().toString().padStart(2, '0');
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            currentTimeDisplay.textContent = `${hours}:${minutes}`;
+        }
+        
+        // Mettre à jour l'heure toutes les secondes
+        setInterval(updateCurrentTime, 1000);
+        updateCurrentTime(); // Afficher immédiatement
         
         // Charger les préférences
         function loadPreferences() {
